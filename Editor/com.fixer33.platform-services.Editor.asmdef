@@ -1,0 +1,19 @@
+{
+    "name": "com.fixer33.platform-services.Editor",
+    "rootNamespace": "Core.Editor.Services",
+    "references": [
+        "com.fixer33.platform-services",
+        "com.fixer33.core"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

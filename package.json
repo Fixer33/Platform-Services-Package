@@ -1,0 +1,28 @@
+{
+  "name": "com.fixer33.platform-services",
+  "version": "1.0.0",
+  "displayName": "Platform Services",
+  "description": "Store, purchasing, ads and analytics services for mobile, desktop and web platforms (Unity IAP, Windows Store, Samsung, SimpleIAP, AppLovin, Unity Analytics, Yandex Games saves, UWP fullscreen). Split out of com.fixer33.core 3.0.0; namespaces and asset GUIDs are unchanged.",
+  "unity": "6000.0",
+  "dependencies": {
+    "com.fixer33.core": "3.0.0",
+    "com.unity.test-framework": "1.4.6"
+  },
+  "author": {
+    "name": "Fixer33",
+    "email": "fsfixer33@gmail.com",
+    "url": "https://github.com/Fixer33"
+  },
+  "samples": [
+    {
+      "displayName": "UnityIAP Validation (Unity IAP below 5.0.0)",
+      "description": "Import this package after creating Validator classes for Unity IAP",
+      "path": "Samples~/UnityIAP Validation"
+    },
+    {
+      "displayName": "Samsung IAP",
+      "description": "Import for Android files needed to make the build. Also, check the documentation on how to use those files",
+      "path": "Samples~/Samsung IAP"
+    }
+  ]
+}

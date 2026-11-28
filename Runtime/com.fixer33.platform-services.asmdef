@@ -1,0 +1,43 @@
+{
+    "name": "com.fixer33.platform-services",
+    "rootNamespace": "Core.Services",
+    "references": [
+        "com.fixer33.core",
+        "Unity.Services.Core",
+        "Unity.Purchasing",
+        "UnityEngine.Purchasing",
+        "UnityEngine.Purchasing.Stores",
+        "Unity.Services.Analytics",
+        "UniTask"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.services.core",
+            "expression": "1.13.0",
+            "define": "USE_UNITY_SERVICES"
+        },
+        {
+            "name": "com.unity.purchasing",
+            "expression": "4.12.2",
+            "define": "USE_UNITY_IAP"
+        },
+        {
+            "name": "com.unity.purchasing",
+            "expression": "5.0.1",
+            "define": "USE_UNITY_IAP_NEW"
+        },
+        {
+            "name": "com.unity.services.analytics",
+            "expression": "6.0.2",
+            "define": "USE_UNITY_ANALYTICS"
+        }
+    ],
+    "noEngineReferences": false
+}

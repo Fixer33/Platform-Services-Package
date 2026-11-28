@@ -107,7 +107,11 @@ namespace Core.Services.Purchasing
 
         protected abstract void PurchaseProduct(IAPProductBase product);
         
-        protected void TriggerPremiumPurchasedEvent() => PremiumPurchased?.Invoke();
+        protected void TriggerPremiumPurchasedEvent()
+        {
+            PremiumPurchased?.Invoke();
+            Monetization.PremiumStatus.NotifyChanged();
+        }
 
         private void PurchaseFailedCallback(IAPProductBase product, string errormessage)
         {
@@ -162,6 +166,7 @@ namespace Core.Services.Purchasing
             IsInitialized = true;
             _isWaitingForInitialization = false;
             Initialized?.Invoke();
+            Monetization.PremiumStatus.NotifyChanged();
             
             _initializationCts?.Cancel();
             _initializationCts = null;

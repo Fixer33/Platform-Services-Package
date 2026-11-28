@@ -2,6 +2,10 @@
 
 Store, purchasing, ads and analytics services, split out of `com.fixer33.core` in core 3.0.0. Namespaces (`Core.Services.Purchasing`, `Core.Services.Ads`, `Core.Services.Analytics`) and script GUIDs did not change, so existing service assets keep working after adding this package.
 
+## Core hooks (1.1.0)
+
+Core 3.1.0 has two SDK-free hooks that UI and gameplay code use: `Core.Services.Ads.AutomaticAdRequest` and `Core.Services.Monetization.PremiumStatus`. This package connects them automatically before any scene loads (`CoreHooks`): requests go to `AutomaticAdTrackingService`, and `PremiumStatus` reads `IAP.IsInitialized` / `IAP.IsPremiumPurchased()` and is notified when IAP initializes or premium is bought. `RestoreBtn` (put on a Button to restore purchases) lives here.
+
 ## Installation
 
 Add `com.fixer33.core` 3.0.0+ and this package: `https://github.com/Fixer33/Platform-Services-Package.git`. If your own asmdefs used these types through `com.fixer33.core`, add `com.fixer33.platform-services` to their references. The service framework (`ServiceScriptableObject`, `ServiceInstaller`, `ServiceInitializer`) stays in core; list these services in the core `ServiceInstaller` as before.

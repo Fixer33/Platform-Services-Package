@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Core.Services.Purchasing;
 using Core.Utilities;
@@ -212,48 +212,5 @@ namespace Core.Services.Ads
     {
         Default,
         Special,
-    }
-    
-    public class AutomaticAdRequest
-    {
-        public event Action<bool> Triggered;
-
-        public readonly bool IgnoreCooldown;
-        
-        private readonly PlatformSpecification _platform;
-
-        public AutomaticAdRequest() : this(PlatformSpecification.ALL)
-        {
-        }
-            
-        public AutomaticAdRequest(PlatformSpecification platforms) : this(false, platforms)
-        {
-        }
-        
-        public AutomaticAdRequest(bool ignoreCooldown) : this(ignoreCooldown, PlatformSpecification.ALL)
-        {
-        }
-            
-        public AutomaticAdRequest(bool ignoreCooldown, PlatformSpecification platforms)
-        {
-            IgnoreCooldown = ignoreCooldown;
-            _platform = platforms;
-
-            AutomaticAdTrackingService.RegisterInterstitialRequestEvent(this);
-        }
-
-        [Obsolete("Use Invoke instead")]
-        public void Trigger()
-        {
-            Invoke();
-        }
-        
-        public void Invoke()
-        {
-            if (PlatformUtility.IsForCurrentPlatform(_platform) == false)
-                return;
-                
-            Triggered?.Invoke(IgnoreCooldown);
-        }
     }
 }

@@ -1,6 +1,6 @@
 {
   "name": "com.fixer33.platform-services",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "displayName": "Platform Services",
   "description": "Store, purchasing, ads and analytics services for mobile, desktop and web platforms (Unity IAP, Windows Store, Samsung, SimpleIAP, AppLovin, Unity Analytics, Yandex Games saves, UWP fullscreen). Split out of com.fixer33.core 3.0.0; namespaces and asset GUIDs are unchanged.",
   "unity": "6000.0",

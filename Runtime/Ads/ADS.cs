@@ -107,12 +107,15 @@ namespace Core.Services.Ads
         
         private void OnInterstitialShown()
         {
-            _onInterComplete?.Invoke();
-            _onInterShown?.Invoke();
-            
+            // Clear before invoking: a callback may request the next ad, whose callbacks must survive
+            var complete = _onInterComplete;
+            var shown = _onInterShown;
             _onInterComplete = null;
             _onInterShown = null;
             _onInterFailedToShow = null;
+            
+            complete?.Invoke();
+            shown?.Invoke();
             
             InterstitialHidden?.Invoke();
         }
@@ -124,12 +127,14 @@ namespace Core.Services.Ads
 
         private void OnInterstitialFailedToShow(string error)
         {
-            _onInterComplete?.Invoke();
-            _onInterFailedToShow?.Invoke(error);
-            
+            var complete = _onInterComplete;
+            var failed = _onInterFailedToShow;
             _onInterComplete = null;
             _onInterShown = null;
             _onInterFailedToShow = null;
+            
+            complete?.Invoke();
+            failed?.Invoke(error);
             
             InterstitialHidden?.Invoke();
         }
@@ -165,18 +170,18 @@ namespace Core.Services.Ads
         
         private void OnRewardedSuccess()
         {
-            _onRewardedSuccess?.Invoke();
-            
+            var success = _onRewardedSuccess;
             _onRewardedSuccess = null;
             _onRewardedFailed = null;
+            success?.Invoke();
         }
 
         private void OnRewardedFailed(string error)
         {
-            _onRewardedFailed?.Invoke(error);
-            
+            var failed = _onRewardedFailed;
             _onRewardedSuccess = null;
             _onRewardedFailed = null;
+            failed?.Invoke(error);
         }
         
         public static void ShowRewarded(Action onShowSuccess, FailAction onShowFail)
@@ -201,18 +206,18 @@ namespace Core.Services.Ads
 
         private void OnAppOpenDismissed()
         {
-            _onAppOpenDismissed?.Invoke();
-            
+            var dismissed = _onAppOpenDismissed;
             _onAppOpenDismissed = null;
             _onAppOpenFailed = null;
+            dismissed?.Invoke();
         }
 
         private void OnAppOpenFailed(string error)
         {
-            _onAppOpenFailed?.Invoke(error);
-            
+            var failed = _onAppOpenFailed;
             _onAppOpenDismissed = null;
             _onAppOpenFailed = null;
+            failed?.Invoke(error);
         }
         
         public static void ShowAppOpen(Action onShowSuccess, FailAction onShowFail)

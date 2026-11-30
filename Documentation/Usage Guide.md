@@ -104,6 +104,7 @@ ADS.ShowAppOpen(() => Debug.Log("dismissed"), error => Debug.Log(error));
 ```
 
 - `ADS.InterstitialShowStarted` and `ADS.InterstitialHidden` are static events, for example to pause audio.
+- A callback may request the next ad (for example `onComplete` shows another interstitial): the stored callbacks are cleared before yours run (1.2.0), so the new request keeps its own.
 - With **Iap Connection Enabled** (on by default), banners and interstitials are destroyed once `IAP.IsPremiumPurchased()` is true, and `ShowInterstitial` then only calls `onComplete` and `onShowFail`.
 
 **Automatic ads.** Create *Services/Automatic ad tracking* (`AutomaticAdTrackingService`). Fill **Primary Sequence** (played once) and **Looped Sequence** with `AutomaticAdCallData` entries (`AdType`: `None`, `Paywall`, `Interstitial`, `AppOpen`; `CooldownAfterCall` in seconds). Then fire requests from game code:
@@ -118,6 +119,12 @@ void OnLevelCompleted() => _levelEnd.Invoke();   // Trigger() is [Obsolete]
 ```
 
 Paywall entries need a view that implements both `IAdPaywall` and `UI.IView`, registered with `AutomaticAdTrackingService.RegisterPaywall(this)`.
+
+**Platforms that place their own interstitials** (1.2.0; YouTube Playables, for example, decide themselves when an ad may run). Turn **Automatic Calls Enabled** off on that platform's asset: requests then never show ads, and the asset only provides its gap through `AutomaticAdTrackingService.Instance.InterstitialCooldownSeconds` (the cooldown of the first `Interstitial` entry of the looped sequence, else of the primary sequence; null when there is none). `AutomaticCallsEnabled` reads the toggle.
+
+```csharp
+var cooldown = AutomaticAdTrackingService.Instance?.InterstitialCooldownSeconds ?? 60f;
+```
 
 ## 3. Analytics (`Core.Services.Analytics`)
 

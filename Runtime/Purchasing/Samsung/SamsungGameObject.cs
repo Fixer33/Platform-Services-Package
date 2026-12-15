@@ -57,11 +57,10 @@ namespace Core.Services.Purchasing.Samsung
         
         #region SDK Implementation
 
-        private string savedPassthroughParam = "";
-
         public System.Action<ProductInfoList> onGetProductsDetailsListener;
         public System.Action<PurchasedInfo> onStartPaymentListener;
         public System.Action<ConsumedList> onConsumePurchasedItemListener;
+        public System.Action<AcknowledgeList> onAcknowledgePurchasesListener;
         public System.Action<OwnedProductList> onGetOwenedListListener;
         public System.Action<PromotionEligibilityList> onGetPromotionEligibilityListener;
         public System.Action<PurchasedInfo> onChangeSubscriptionPlanListener;
@@ -79,42 +78,73 @@ namespace Core.Services.Purchasing.Samsung
             _iapInstance.Call("getProductDetails", itemIDs);
         }
 
-        internal void GetOwnedList(ItemType itemType, System.Action<OwnedProductList> listener)
+        // The methods below return false when the SDK did not accept the request. The listener is not invoked then.
+
+        internal bool GetOwnedList(ItemType itemType, System.Action<OwnedProductList> listener)
         {
             onGetOwenedListListener = listener;
-            _iapInstance.Call("getOwnedList", itemType.ToString());
+            if (_iapInstance.Call<bool>("getOwnedList", itemType.ToString()))
+                return true;
+
+            onGetOwenedListListener = null;
+            return false;
         }
 
-        internal void StartPayment(string itemID, string passThroughParam, System.Action<PurchasedInfo> listener)
+        /// <param name="obfuscatedAccountId">Optional hashed user id: 64 characters at most, no personal data</param>
+        /// <param name="obfuscatedProfileId">Optional hashed profile id. Requires <paramref name="obfuscatedAccountId"/></param>
+        internal bool StartPayment(string itemID, System.Action<PurchasedInfo> listener, string obfuscatedAccountId = "", string obfuscatedProfileId = "")
         {
-            savedPassthroughParam = passThroughParam;
             onStartPaymentListener = listener;
-            _iapInstance.Call("startPayment", itemID, passThroughParam);
+            if (_iapInstance.Call<bool>("startPayment", itemID, obfuscatedAccountId ?? "", obfuscatedProfileId ?? ""))
+                return true;
+
+            onStartPaymentListener = null;
+            return false;
         }
 
-        public void ConsumePurchasedItems(string purchaseIDs, System.Action<ConsumedList> listener)
+        public bool ConsumePurchasedItems(string purchaseIDs, System.Action<ConsumedList> listener)
         {
             onConsumePurchasedItemListener = listener;
-            _iapInstance.Call("consumePurchasedItems", purchaseIDs);
+            if (_iapInstance.Call<bool>("consumePurchasedItems", purchaseIDs))
+                return true;
+
+            onConsumePurchasedItemListener = null;
+            return false;
         }
 
-        public void AcknowledgePurchases(string purchaseIDs, System.Action<ConsumedList> listener)
+        /// <summary>
+        /// Requires Galaxy Store 4.5.90 or higher, returns false on older versions
+        /// </summary>
+        public bool AcknowledgePurchases(string purchaseIDs, System.Action<AcknowledgeList> listener)
         {
-            onConsumePurchasedItemListener = listener;
-            _iapInstance.Call("acknowledgePurchases", purchaseIDs);
+            onAcknowledgePurchasesListener = listener;
+            if (_iapInstance.Call<bool>("acknowledgePurchases", purchaseIDs))
+                return true;
+
+            onAcknowledgePurchasesListener = null;
+            return false;
         }
 
-        public void GetPromotionEligibility(string itemIDs, System.Action<PromotionEligibilityList> listener)
+        public bool GetPromotionEligibility(string itemIDs, System.Action<PromotionEligibilityList> listener)
         {
             onGetPromotionEligibilityListener = listener;
-            _iapInstance.Call("getPromotionEligibility", itemIDs);
+            if (_iapInstance.Call<bool>("getPromotionEligibility", itemIDs))
+                return true;
+
+            onGetPromotionEligibilityListener = null;
+            return false;
         }
 
-        public void ChangeSubscriptionPlan(string oldItemID, string newItemID, ProrationMode prorationMode, string passThroughParam, System.Action<PurchasedInfo> listener)
+        /// <param name="obfuscatedAccountId">Optional hashed user id: 64 characters at most, no personal data</param>
+        /// <param name="obfuscatedProfileId">Optional hashed profile id. Requires <paramref name="obfuscatedAccountId"/></param>
+        public bool ChangeSubscriptionPlan(string oldItemID, string newItemID, ProrationMode prorationMode, System.Action<PurchasedInfo> listener, string obfuscatedAccountId = "", string obfuscatedProfileId = "")
         {
-            savedPassthroughParam = passThroughParam;
             onChangeSubscriptionPlanListener = listener;
-            _iapInstance.Call("changeSubscriptionPlan", oldItemID, newItemID, prorationMode.ToString(), passThroughParam);
+            if (_iapInstance.Call<bool>("changeSubscriptionPlan", oldItemID, newItemID, prorationMode.ToString(), obfuscatedAccountId ?? "", obfuscatedProfileId ?? ""))
+                return true;
+
+            onChangeSubscriptionPlanListener = null;
+            return false;
         }
 
         #endregion
@@ -172,16 +202,18 @@ namespace Core.Services.Purchasing.Samsung
             onConsumePurchasedItemListener?.Invoke(consumedList);
         }
 
+        public void OnAcknowledgePurchases(string resultJSON)
+        {
+            Debug.Log("OnAcknowledgePurchases : " + resultJSON);
+            AcknowledgeList acknowledgeList = JsonUtility.FromJson<AcknowledgeList>(resultJSON);
+
+            onAcknowledgePurchasesListener?.Invoke(acknowledgeList);
+        }
+
         public void OnPayment(string resultJSON)
         {
             Debug.Log("onPayment: " + resultJSON);
             PurchasedInfo purchasedInfo = JsonUtility.FromJson<PurchasedInfo>(resultJSON);
-               
-			if( purchasedInfo != null )
-			{
-				if( purchasedInfo.results.mPassThroughParam != savedPassthroughParam )
-		            Debug.Log("PassThroughParam is different!!!");
-			}
 
             onStartPaymentListener?.Invoke(purchasedInfo);
         }
@@ -193,7 +225,7 @@ namespace Core.Services.Purchasing.Samsung
             Debug.Log("onGetPromotionEligibility cnt:" + promotionEligibilityList.results.Count);
             for (int i = 0; i < promotionEligibilityList.results.Count; ++i)
             {
-                Debug.Log("onGetPromotionEligibility: " + promotionEligibilityList.results[i].itemId);
+                Debug.Log("onGetPromotionEligibility: " + promotionEligibilityList.results[i].itemID);
             }
 
             onGetPromotionEligibilityListener?.Invoke(promotionEligibilityList);
@@ -203,12 +235,6 @@ namespace Core.Services.Purchasing.Samsung
         {
             Debug.Log("onChangeSubscriptionPlan: " + resultJSON);
             PurchasedInfo purchasedInfo = JsonUtility.FromJson<PurchasedInfo>(resultJSON);
-
-            if (purchasedInfo != null)
-            {
-                if (purchasedInfo.results.mPassThroughParam != savedPassthroughParam)
-                    Debug.Log("PassThroughParam is different!!!");
-            }
 
             onChangeSubscriptionPlanListener?.Invoke(purchasedInfo);
         }
@@ -246,12 +272,28 @@ namespace Core.Services.Purchasing.Samsung
             PRICE_DECREASE = 2
         }
 
+        public enum AcknowledgedStatus
+        {
+            UNSUPPORTED,
+            NOT_ACKNOWLEDGED,
+            ACKNOWLEDGED
+        }
+
+        public enum MinorStatus
+        {
+            UNIDENTIFIED,
+            NOT_MINOR,
+            MINOR
+        }
+
         [System.Serializable]
         public class ErrorVo
         {
             public int errorCode = 1;
             public string errorString = "";
             public string extraString = "";
+
+            public bool IsSuccess => errorCode == 0;
         }
 
         [System.Serializable]
@@ -316,6 +358,16 @@ namespace Core.Services.Purchasing.Samsung
             public string mPassThroughParam = "";
             public string changeSubscriptionPrices = "";
             public SubscriptionPriceChangeVo subscriptionPriceChangeVo;
+            public string obfuscatedAccountId = "";
+            public string obfuscatedProfileId = "";
+            public string acknowledgeYN = "";
+
+            public AcknowledgedStatus AcknowledgedStatus => acknowledgeYN switch
+            {
+                "Y" => AcknowledgedStatus.ACKNOWLEDGED,
+                "N" => AcknowledgedStatus.NOT_ACKNOWLEDGED,
+                _ => AcknowledgedStatus.UNSUPPORTED
+            };
         }
 
         [System.Serializable]
@@ -401,6 +453,17 @@ namespace Core.Services.Purchasing.Samsung
             public string mReserved1 = "";
             public string mReserved2 = "";
             public string mOrderId = "";
+            public string mUdpSignature = "";
+            public string isMinorYN = "";
+            public string obfuscatedAccountId = "";
+            public string obfuscatedProfileId = "";
+
+            public MinorStatus MinorStatus => isMinorYN switch
+            {
+                "Y" => MinorStatus.MINOR,
+                "N" => MinorStatus.NOT_MINOR,
+                _ => MinorStatus.UNIDENTIFIED
+            };
         }
 
         [System.Serializable]
@@ -413,7 +476,7 @@ namespace Core.Services.Purchasing.Samsung
         [System.Serializable]
         public class PromotionEligibilityVo
         {
-            public string itemId = "";
+            public string itemID = "";
             public string pricing = "";
         }
 
@@ -430,6 +493,18 @@ namespace Core.Services.Purchasing.Samsung
             public string mPurchaseId = "";
             public string mStatusString = "";
             public int mStatusCode = 0;
+        }
+
+        [System.Serializable]
+        public class AcknowledgeList
+        {
+            public ErrorVo errorInfo;
+            public List<AcknowledgeVo> results;
+        }
+
+        [System.Serializable]
+        public class AcknowledgeVo : ConsumeVo
+        {
         }
 
         #endregion

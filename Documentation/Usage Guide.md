@@ -85,6 +85,8 @@ private static void Install()
 }
 ```
 
+**Samsung IAP.** Define `SAMSUNG_BUILD` and import the *Samsung IAP* sample, which contains `samsung-iap-6.5.2-release.aar`. When updating from package 1.2.0 or older, delete `samsung-iap-6.3.0-release.aar` from the game: the old library does not work with the new code, and two versions together break the build. A consumable that was paid for but not finished (e.g. the app was closed) is given on the next start, during IAP initialization, so subscribe to `Consumed` / `ProductPurchased` before that.
+
 ## 2. Ads (`Core.Services.Ads`)
 
 Create *Services/Ads/Applovin* (`ApplovinAds`), enter the SDK key and per-platform ad unit ids, define `APPLOVIN`, and add the asset to the `ServiceInstaller`.

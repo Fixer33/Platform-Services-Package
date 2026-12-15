@@ -1,3 +1,21 @@
+## [1.3.0] - 2026-12-15
+
+### Changed
+- Samsung IAP SDK 6.3.0 -> 6.5.2 (from Samsung's Unity plugin 6.5.2). The code and the AAR must be updated together: re-import the *Samsung IAP* sample and delete `samsung-iap-6.3.0-release.aar` from the game.
+- `SamsungGameObject`: request methods return `false` when the SDK does not accept the request. `StartPayment` and `ChangeSubscriptionPlan` take optional obfuscated account/profile ids instead of the pass-through string. `AcknowledgePurchases` has its own `AcknowledgeList` result. `PromotionEligibilityVo.itemId` is now `itemID`, as in the SDK's JSON.
+- `SamsungIAP`: consumables are never reported as owned.
+
+### Added
+- `SamsungIAP`: purchases interrupted before they were finished are acknowledged, or consumed and given to the user (`ProductPurchased`), on the next initialization.
+- Samsung acknowledged status, minor status, UDP signature and obfuscated ids in the purchase data.
+
+### Fixed
+- `SamsungIAP`: successful purchases were reported as failed, because the SDK's success message was read as an error. The error code is checked now.
+- `SamsungIAP`: acknowledgement called a method that SDK 6.3.0 does not have. Subscriptions are acknowledged too.
+- `SamsungIAP`: initialization when every product is already owned, and repeated initialization attempts.
+- `SamsungIAP`: in the Editor, a simulated purchase no longer continues into the real SDK call.
+- Samsung sample manifest: removed `SamsungIAPActivity`, which is not in the SDK.
+
 ## [1.2.0] - 2026-11-30
 
 ### Added

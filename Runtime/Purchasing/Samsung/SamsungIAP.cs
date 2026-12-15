@@ -53,8 +53,12 @@ namespace Core.Services.Purchasing.Samsung
 
         protected override void Initialize(EventCallbackCollection callbacksToInvoke)
         {
-            _samsungGameObject = new GameObject("Samsung GO").AddComponent<SamsungGameObject>();
-            Object.DontDestroyOnLoad(_samsungGameObject.gameObject);
+            // Initialization can be retried, and the SDK keeps sending callbacks to the first object
+            if (_samsungGameObject == null)
+            {
+                _samsungGameObject = new GameObject("Samsung GO").AddComponent<SamsungGameObject>();
+                Object.DontDestroyOnLoad(_samsungGameObject.gameObject);
+            }
             
             _callbacks = callbacksToInvoke;
             _productsInfo = new();
@@ -69,31 +73,42 @@ namespace Core.Services.Purchasing.Samsung
                 Price = "debug_price_0.1$"
             });
             _callbacks.Initialized?.Invoke();
-            return;
-#endif
-            
+#else
+            bool isInstanceFailed = false;
             _samsungGameObject.Initialize(_iapInstance, initializeFailed: () =>
             {
+                isInstanceFailed = true;
                 callbacksToInvoke.InitializeFailed?.Invoke("Failed to get instance of Samsung IAP java class!");
             }, _buildMode, _testResult);
             
-            _samsungGameObject.GetOwnedList(SamsungGameObject.ItemType.all, productList =>
+            if (isInstanceFailed)
+                return;
+
+            bool isRequested = _samsungGameObject.GetOwnedList(SamsungGameObject.ItemType.all, productList =>
             {
-                if (productList.results is { Count: > 0 })
+                if (productList.errorInfo.IsSuccess == false)
+                    Debug.LogError("Failed to get owned Samsung products: " + GetErrorMessage(productList.errorInfo));
+
+                var ownedProducts = productList.results ?? new List<SamsungGameObject.OwnedProductVo>();
+                foreach (var item in ownedProducts)
                 {
-                    foreach (var item in productList.results)
+                    // A consumable in this list was paid for, but not consumed yet. It is loaded with not owned products
+                    if (FindProduct(item.mItemId) is IAPConsumable)
+                        continue;
+
+                    _productsInfo[item.mItemId] = new ProductData()
                     {
-                        _productsInfo.Add(item.mItemId, new ProductData()
-                        {
-                            Id = item.mItemId,
-                            IsOwned = true,
-                            Price = item.mItemPriceString
-                        });
-                    }
+                        Id = item.mItemId,
+                        IsOwned = true,
+                        Price = item.mItemPriceString
+                    };
                 }
 
-                LoadNotOwnedProducts();
+                AcknowledgeUnfinishedPurchases(ownedProducts, 
+                    () => ConsumeUnfinishedPurchases(ownedProducts, LoadNotOwnedProducts));
             });
+            if (isRequested == false)
+                _callbacks.InitializeFailed?.Invoke("Samsung IAP did not accept the owned products request!");
 
             void LoadNotOwnedProducts()
             {
@@ -104,8 +119,14 @@ namespace Core.Services.Purchasing.Samsung
                     .Where(product => !_productsInfo.ContainsKey(product.GetId()))
                     .Aggregate(mergedIds, (current, product) => current + (product.GetId() + ", "));
 
-                if (string.IsNullOrEmpty(mergedIds) == false)
-                    mergedIds = mergedIds.TrimEnd(',', ' ');
+                // Nothing left to load. An empty string would request every product of the app
+                if (string.IsNullOrEmpty(mergedIds))
+                {
+                    _callbacks.Initialized?.Invoke();
+                    return;
+                }
+
+                mergedIds = mergedIds.TrimEnd(',', ' ');
                 
                 Debug.Log(mergedIds);
                 _samsungGameObject.GetProductsDetails(mergedIds, productList =>
@@ -118,17 +139,18 @@ namespace Core.Services.Purchasing.Samsung
                     
                     foreach (var item in productList.results)
                     {
-                        _productsInfo.Add(item.mItemId, new ProductData()
+                        _productsInfo[item.mItemId] = new ProductData()
                         {
                             Id = item.mItemId,
                             IsOwned = false,
                             Price = item.mItemPriceString
-                        });
+                        };
                     }
                     
                     _callbacks.Initialized?.Invoke();
                 });
             }
+#endif
         }
 
         protected override void PurchaseProduct(IAPProductBase product)
@@ -145,9 +167,7 @@ namespace Core.Services.Purchasing.Samsung
             {
                 _callbacks.ProductPurchaseFailed?.Invoke( product, "User cancelled");
             }
-            // return;
-#endif
-
+#else
             if (_currentPurchasedItem != null)
             {
                 _callbacks.ProductPurchaseFailed?.Invoke(product, "IAP already has a pending purchasing transaction!");
@@ -156,64 +176,150 @@ namespace Core.Services.Purchasing.Samsung
             
             _currentPurchasedItem = product;
             
-            _samsungGameObject.StartPayment(product.GetId(), "pass_through_value_test", args =>
+            bool isRequested = _samsungGameObject.StartPayment(product.GetId(), args =>
             {
-                if (args.errorInfo != null && string.IsNullOrEmpty(args.errorInfo.errorString) == false)
+                // On success errorString is not empty ("Your purchase is complete."), so only the code tells the result
+                if (args.errorInfo.IsSuccess == false)
                 {
-                    _callbacks.ProductPurchaseFailed?.Invoke(_currentPurchasedItem, args.errorInfo.errorString);
-                    _currentPurchasedItem = null;
+                    FailCurrentPurchase(GetErrorMessage(args.errorInfo));
                     return;
                 }
-                
-                try
-                {
-                    string id = args.results.mItemId;
-                    var data = _productsInfo[id];
-                    data.IsOwned = true;
-                    _productsInfo[id] = data;
 
-                    if (_currentPurchasedItem is IAPConsumable)
-                    {
-                        _samsungGameObject.ConsumePurchasedItems(args.results.mPurchaseId, consumedList =>
-                        {
-                            if (consumedList.errorInfo != null && string.IsNullOrEmpty(consumedList.errorInfo.errorString) == false)
-                            {
-                                _callbacks.ProductPurchaseFailed?.Invoke(_currentPurchasedItem, consumedList.errorInfo.errorString);
-                                _currentPurchasedItem = null;
-                                return;
-                            }
-                            
-                            _callbacks.ProductPurchased?.Invoke(_currentPurchasedItem);
-                            _currentPurchasedItem = null;
-                        });
-                    }
-                    else if (_currentPurchasedItem is IAPNonConsumable)
-                    {
-                        _samsungGameObject.AcknowledgePurchases(args.results.mPurchaseId, consumedList =>
-                        {
-                            if (consumedList.errorInfo != null && string.IsNullOrEmpty(consumedList.errorInfo.errorString) == false)
-                            {
-                                _callbacks.ProductPurchaseFailed?.Invoke(_currentPurchasedItem, consumedList.errorInfo.errorString);
-                                _currentPurchasedItem = null;
-                                return;
-                            }
-                            
-                            _callbacks.ProductPurchased?.Invoke(_currentPurchasedItem);
-                            _currentPurchasedItem = null;
-                        });
-                    }
-                    else
-                    {
-                        _callbacks.ProductPurchased?.Invoke(_currentPurchasedItem);
-                        _currentPurchasedItem = null;
-                    }
-                }
-                catch (Exception e)
+                if (product is IAPConsumable)
                 {
-                    _callbacks.ProductPurchaseFailed?.Invoke(_currentPurchasedItem, e.Message);
-                    _currentPurchasedItem = null;
+                    ConsumeCurrentPurchase(args.results.mPurchaseId);
+                    return;
                 }
+
+                if (_productsInfo.TryGetValue(product.GetId(), out var data) == false)
+                    data = new ProductData() { Id = product.GetId(), Price = args.results.mItemPriceString };
+                data.IsOwned = true;
+                _productsInfo[product.GetId()] = data;
+
+                // The payment is already done, so the result does not depend on acknowledgement.
+                // If it fails, it is repeated on the next initialization
+                Acknowledge(args.results.mPurchaseId, null);
+                CompleteCurrentPurchase();
             });
+            if (isRequested == false)
+                FailCurrentPurchase("Samsung IAP did not accept the payment request!");
+#endif
+        }
+
+        private void ConsumeCurrentPurchase(string purchaseId)
+        {
+            bool isRequested = _samsungGameObject.ConsumePurchasedItems(purchaseId, consumedList =>
+            {
+                if (IsConsumed(consumedList, purchaseId))
+                    CompleteCurrentPurchase();
+                else
+                    FailCurrentPurchase("Failed to consume: " + GetErrorMessage(consumedList.errorInfo));
+            });
+            if (isRequested == false)
+                FailCurrentPurchase("Samsung IAP did not accept the consume request!");
+        }
+
+        private void CompleteCurrentPurchase()
+        {
+            // Cleared first, so a new purchase can be started from the callback
+            var product = _currentPurchasedItem;
+            _currentPurchasedItem = null;
+            _callbacks.ProductPurchased?.Invoke(product);
+        }
+
+        private void FailCurrentPurchase(string message)
+        {
+            var product = _currentPurchasedItem;
+            _currentPurchasedItem = null;
+            _callbacks.ProductPurchaseFailed?.Invoke(product, message);
+        }
+
+        /// <summary>
+        /// Acknowledges purchases that were not acknowledged earlier (e.g. the app was closed during the payment)
+        /// </summary>
+        private void AcknowledgeUnfinishedPurchases(List<SamsungGameObject.OwnedProductVo> ownedProducts, Action onComplete)
+        {
+            string purchaseIds = string.Join(",", ownedProducts
+                .Where(item => item.mConsumableYN != "Y" && FindProduct(item.mItemId) is not IAPConsumable &&
+                               item.AcknowledgedStatus == SamsungGameObject.AcknowledgedStatus.NOT_ACKNOWLEDGED)
+                .Select(item => item.mPurchaseId));
+
+            if (string.IsNullOrEmpty(purchaseIds))
+                onComplete.Invoke();
+            else
+                Acknowledge(purchaseIds, onComplete);
+        }
+
+        /// <summary>
+        /// Consumes and gives to the user consumables that were paid for, but not consumed earlier
+        /// </summary>
+        private void ConsumeUnfinishedPurchases(List<SamsungGameObject.OwnedProductVo> ownedProducts, Action onComplete)
+        {
+            var unfinished = ownedProducts.Where(item => FindProduct(item.mItemId) is IAPConsumable).ToArray();
+            if (unfinished.Length == 0)
+            {
+                onComplete.Invoke();
+                return;
+            }
+
+            string purchaseIds = string.Join(",", unfinished.Select(item => item.mPurchaseId));
+            bool isRequested = _samsungGameObject.ConsumePurchasedItems(purchaseIds, consumedList =>
+            {
+                foreach (var item in unfinished)
+                {
+                    if (IsConsumed(consumedList, item.mPurchaseId) == false)
+                    {
+                        Debug.LogError($"Failed to consume {item.mItemId}: {GetErrorMessage(consumedList.errorInfo)}");
+                        continue;
+                    }
+
+                    try
+                    {
+                        _callbacks.ProductPurchased?.Invoke(FindProduct(item.mItemId));
+                    }
+                    catch (Exception e)
+                    {
+                        // An error in a game's handler must not stop the initialization
+                        Debug.LogException(e);
+                    }
+                }
+
+                onComplete.Invoke();
+            });
+            if (isRequested == false)
+                onComplete.Invoke();
+        }
+
+        private void Acknowledge(string purchaseIds, Action onComplete)
+        {
+            bool isRequested = _samsungGameObject.AcknowledgePurchases(purchaseIds, result =>
+            {
+                if (result.errorInfo.IsSuccess == false)
+                    Debug.LogError("Failed to acknowledge Samsung purchases: " + GetErrorMessage(result.errorInfo));
+
+                onComplete?.Invoke();
+            });
+            if (isRequested)
+                return;
+
+            Debug.LogWarning("Samsung IAP did not accept the acknowledge request. Galaxy Store may be older than 4.5.90");
+            onComplete?.Invoke();
+        }
+
+        private IAPProductBase FindProduct(string id)
+        {
+            return _premiumProducts.Concat(_additionalProducts).FirstOrDefault(product => product.GetId() == id);
+        }
+
+        private static bool IsConsumed(SamsungGameObject.ConsumedList consumedList, string purchaseId)
+        {
+            return consumedList.errorInfo.IsSuccess && consumedList.results != null &&
+                   consumedList.results.Any(item => item.mPurchaseId == purchaseId && item.mStatusCode == 0);
+        }
+
+        private static string GetErrorMessage(SamsungGameObject.ErrorVo error)
+        {
+            return $"{error.errorString} (code {error.errorCode})";
         }
 
 #else

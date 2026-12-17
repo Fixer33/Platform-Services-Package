@@ -57,6 +57,10 @@ namespace Core.Services.Ads
             _instance = this;
             _primarySequenceIndex = -1;
             _loopedSequenceIndex = -1;
+            // The Editor keeps these values on the asset between Play Mode runs
+            _lastShown = DateTime.MinValue;
+            _currentCooldown = 0;
+            _hasPremium = false;
             SubscribeToEvents(_requestsToRegisterOnInit.ToArray());
             _requestsToRegisterOnInit.Clear();
             
@@ -175,9 +179,13 @@ namespace Core.Services.Ads
                     throw new ArgumentOutOfRangeException();
             }
             
-            paywall.View.VisibilityChanged += (sender, isVisible) =>
+            bool wasVisible = false;
+            paywall.View.VisibilityChanged += (sender, args) =>
             {
-                if (_instance == false)
+                // A view is also hidden when it is created: only a paywall the user has seen restarts the cooldown
+                bool isSeen = args.IsVisible || wasVisible;
+                wasVisible = args.IsVisible;
+                if (isSeen == false || _instance == false)
                     return;
 
                 _instance._lastShown = DateTime.UtcNow;

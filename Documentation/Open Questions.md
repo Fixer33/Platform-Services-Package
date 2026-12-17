@@ -12,7 +12,7 @@ Moved from `com.fixer33.core` Open Questions in 3.0.0.
 12. ~~**Samsung SDK version.** CHANGELOG 2.2.1 says "Samsung IAP to version 6.3.2", but the sample ships `samsung-iap-6.3.0-release.aar`.~~ Resolved in 1.3.0: the sample ships 6.5.2.
 13. **Samsung sample "check the documentation"** — the sample description refers to documentation on using the files, but none exists in the package. What steps are needed (manifest merge, proguard, `SAMSUNG_BUILD` define)?
 14. **`UnityIAP._subscriptionStoreSyncTime`** defaults to 10 but `OnValidate` clamps it to at least 30 in the Editor. Which minimum is intended?
-15. **Editor sets `_isDebugPremium = true`** after a simulated purchase in `UnityIAP_Latest`, `SamsungIAP` and `WinStoreIAP` (and `WinStoreIAP` even outside the Editor, on real success). Since `_isDebugPremium` is a serialized field on a ScriptableObject asset, the change may persist in the asset during Editor sessions. Intended?
+15. **Editor sets `_isDebugPremium = true`** after a simulated purchase in `UnityIAP_Latest` and `SamsungIAP` (`WinStoreIAP` no longer does since 1.3.1). Since `_isDebugPremium` is a serialized field on a ScriptableObject asset, the change may persist in the asset during Editor sessions. Intended?
 16. **`IAP.DisposeService`** resets most static events but not `ProductPurchaseFailed`. Oversight?
 17. **`ServiceInitializer` waits for every service.** If IAP never initializes (e.g. offline after all retries), `AreServicesInitialized` never becomes true. Is that acceptable?
 18. **WSA Native third-party code.** `WindowsStore/` is a copy of "WSA Native for Unity3D" (Michael Clayton). Is redistribution under this package's MIT license allowed, and should it be in its own namespace/asmdef or marked internal?

@@ -1,3 +1,12 @@
+## [1.3.1] - 2026-12-17
+
+### Fixed
+- `WinStoreIAP`: subscriptions and one-time products count as owned right after the purchase, not only after a restart.
+- `WinStoreIAP`: consumables are reported to the store as fulfilled before they are given. They were never reported, so the next purchase returned `AlreadyPurchased` and gave them again for free.
+- `WinStoreIAP`: consumables are never reported as owned.
+- `WinStoreIAP`: a purchase no longer sets `_isDebugPremium` on the asset.
+- `AutomaticAdTrackingService`: the cooldown resets at startup (the Editor kept it between Play Mode runs), and creating a hidden paywall no longer restarts it. Both stopped the paywall on the first menu.
+
 ## [1.3.0] - 2026-12-15
 
 ### Changed

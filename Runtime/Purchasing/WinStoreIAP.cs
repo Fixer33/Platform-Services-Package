@@ -32,6 +32,10 @@ namespace Core.Services.Purchasing
 
         public override bool IsProductOwned(IAPProductBase product)
         {
+            // A consumable waiting for fulfillment is in the user collection too, but it is never "owned".
+            if (product is IAPConsumable)
+                return false;
+
             string id = product.GetId();
 
             if (_products.TryGetValue(id, out WSAStoreProduct productData) == false)
@@ -124,18 +128,7 @@ namespace Core.Services.Purchasing
             {
                 WSANativeStore.RequestPurchase(product.GetId(), result =>
                 {
-                    switch (result.Status)
-                    {
-                        case WSAStorePurchaseStatus.AlreadyPurchased:
-                        case WSAStorePurchaseStatus.Succeeded:
-                            _isDebugPremium = true;
-                            _callbacks.ProductPurchased?.Invoke(product);
-                            break;
-                        default:
-                            Exception exception = result.Error ?? new Exception(result.Status.ToString());
-                            _callbacks.ProductPurchaseFailed?.Invoke(product, exception.Message);
-                            break;
-                    }
+                    HandlePurchaseResult(product, result, WSANativeStore.ConsumeAddOn);
                     isHadled = true;
                 });
             }
@@ -157,9 +150,47 @@ namespace Core.Services.Purchasing
                 return;
             }
         
-            _isDebugPremium = true;
-            _callbacks.ProductPurchased?.Invoke(product);
+            CompletePurchase(product);
 #endif
+        }
+
+        /// <summary>
+        /// A consumable is reported to the store as fulfilled first and given to the user only when the store confirms it,
+        /// so every payment is given exactly once. If the report fails, the store keeps the purchase and answers
+        /// AlreadyPurchased to the next request, which then reports and gives it without a new payment.
+        /// </summary>
+        private void HandlePurchaseResult(IAPProductBase product, WSAStorePurchaseResult result,
+            Action<string, int, Action<WSAStoreConsumableResult>> consume)
+        {
+            if (result.Status is not (WSAStorePurchaseStatus.Succeeded or WSAStorePurchaseStatus.AlreadyPurchased))
+            {
+                _callbacks.ProductPurchaseFailed?.Invoke(product, result.Error?.Message ?? result.Status.ToString());
+                return;
+            }
+
+            if (product is not IAPConsumable)
+            {
+                CompletePurchase(product);
+                return;
+            }
+
+            consume(product.GetId(), 1, consumeResult =>
+            {
+                if (consumeResult.Status == WSAStoreConsumableStatus.Succeeded)
+                    CompletePurchase(product);
+                else
+                    _callbacks.ProductPurchaseFailed?.Invoke(product,
+                        "Fulfillment failed: " + (consumeResult.Error?.Message ?? consumeResult.Status.ToString()));
+            });
+        }
+
+        private void CompletePurchase(IAPProductBase product)
+        {
+            // The store data is read once at initialization: without this the product is owned only after a restart.
+            if (product is not IAPConsumable && _products.TryGetValue(product.GetId(), out WSAStoreProduct productData))
+                productData.IsInUserCollection = true;
+
+            _callbacks.ProductPurchased?.Invoke(product);
         }
     }
 }
